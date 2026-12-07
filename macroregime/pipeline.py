@@ -32,7 +32,7 @@ def run_variant(cfg: Config, data: dict, end: str, cost: float | None = None,
     emerg = emergency_triggers(cfg, data["market"].loc[:end], data["daily"].loc[:end].index) \
         if cfg.emergency else None
     sim = simulate(signals, data["daily"].loc[:end], cost, cfg.execution_lag_days, end=end,
-                   emergency_dates=emerg)
+                   emergency_dates=emerg, emergency_rule=cfg.emergency_rule)
     sim["signals"] = signals
     sim["monthly"] = monthly_from_nav(sim["nav"])
     return sim

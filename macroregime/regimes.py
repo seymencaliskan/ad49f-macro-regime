@@ -58,7 +58,19 @@ def hmm_filtered_probs(model, X: np.ndarray) -> np.ndarray:
     return np.exp(log_alpha)
 
 
-def fit_hmm(Xz: np.ndarray, k: int, seed: int, restarts: int = 3, cov: str = "full") -> np.ndarray:
+def persistent_path(probs: np.ndarray, threshold: float) -> np.ndarray:
+    """Regime path that only moves to a new regime when its filtered probability >= threshold.
+    Uses only probs[0..t] for step t, so it adds no look-ahead."""
+    path = np.empty(len(probs), dtype=int)
+    path[0] = probs[0].argmax()
+    for t in range(1, len(probs)):
+        cand = probs[t].argmax()
+        path[t] = cand if cand == path[t - 1] or probs[t, cand] >= threshold else path[t - 1]
+    return path
+
+
+def fit_hmm(Xz: np.ndarray, k: int, seed: int, restarts: int = 3, cov: str = "full",
+            persistence: float = 0.0) -> np.ndarray:
     from hmmlearn.hmm import GaussianHMM
     best, best_ll = None, -np.inf
     for r in range(max(restarts, 1) + 5):
@@ -86,15 +98,16 @@ def fit_hmm(Xz: np.ndarray, k: int, seed: int, restarts: int = 3, cov: str = "fu
             best, best_ll = m, ll
     if best is None:
         raise RuntimeError("HMM failed to fit")
-    return hmm_filtered_probs(best, Xz).argmax(axis=1)
+    probs = hmm_filtered_probs(best, Xz)
+    return persistent_path(probs, persistence) if persistence > 0 else probs.argmax(axis=1)
 
 
 def fit_regimes(Xz: np.ndarray, cols: list[str], model: str, k: int, seed: int,
-                restarts: int = 3) -> np.ndarray:
+                restarts: int = 3, persistence: float = 0.0) -> np.ndarray:
     if model == "kmeans":
         labels = fit_kmeans(Xz, k, seed)
     elif model == "hmm":
-        labels = fit_hmm(Xz, k, seed, restarts)
+        labels = fit_hmm(Xz, k, seed, restarts, persistence=persistence)
     else:
         raise ValueError(model)
     return _order_by_stress(labels, Xz, cols, k)

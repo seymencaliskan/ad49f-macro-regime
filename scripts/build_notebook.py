@@ -35,9 +35,9 @@ DEV, OOS = ROOT / "results" / "dev", ROOT / "results" / "oos"
 
 # Renkler: sabit sırada kategorik palet (renk körlüğü testi yapıldı); metin her zaman nötr gri
 COL = {"b_kmeans": "#257de0", "c_hmm": "#f47230", "a_static": "#00b894",
-       "bench_6040": "#f2a600", "bench_spy": "#ee7fac"}
+       "bench_6040": "#f2a600", "bench_spy": "#ee7fac", "d_emergency": "#6a4ce2"}
 NAME = {"b_kmeans": "K-Means rejim", "c_hmm": "HMM rejim", "a_static": "Eşit dağılım (1/3)",
-        "bench_6040": "60/40 SPY/IEF", "bench_spy": "SPY al-tut"}
+        "bench_6040": "60/40 SPY/IEF", "bench_spy": "SPY al-tut", "d_emergency": "K-Means + emergency"}
 ASSET_COL = {"SPY": "#257de0", "IEF": "#f47230", "GLD": "#00b894", "CASH": "#f2a600"}
 REGIME_COL = ["#84b9f3", "#257de0", "#0f4a96", "#0e3d7e"]   # tek renk tonu: açık = sakin, koyu = stres
 TEXT, MUTED = "#191919", "#666666"
@@ -98,7 +98,7 @@ code("""def dd(r):
     w = (1 + r.dropna()).cumprod(); peak = np.maximum.accumulate(np.r_[1.0, w.values])[1:]
     return pd.Series(w.values / peak - 1, index=w.index)
 fig, ax = plt.subplots()
-for k in ["bench_6040", "a_static", "b_kmeans"]:
+for k in ["bench_6040", "a_static", "b_kmeans", "d_emergency"]:
     d = dd(mr[k]); ax.plot(d.index, d.values * 100, color=COL[k], label=NAME[k])
 ax.axhline(0, color="#999999", lw=1)
 ax.set_ylabel("Zirveden düşüş (%)"); ax.set_title("Drawdown, 2005–2016", loc="left", color=TEXT)
@@ -149,11 +149,31 @@ plt.tight_layout(); plt.show()
 rob[["CAGR", "Sharpe", "MaxDD", "Turnover/yr"]].sort_values("Sharpe", ascending=False).style.format(
     {"CAGR": "{:.1%}", "Sharpe": "{:.2f}", "MaxDD": "{:.1%}", "Turnover/yr": "{:.2f}"})""")
 
-md("""## 7. Emergency check (versiyon d) kalibrasyonu
-Haftalık VIX ve kredi spread'i kontrolünün eşikleri sadece 2005–2016 verisiyle seçildi. Seçim ölçütü, önceden belirlenen en yüksek Calmar değeri. Sonuç dürüstçe şu: eşik ne olursa olsun etkisi yok denecek kadar küçük. Sebebi, tetiklenince geçilen "stres rejimi ağırlıklarının" eşit dağılımdan pek farklı olmaması.""")
-code("""eg = pd.read_csv(DEV / "emergency_grid.csv")
-print("Seçilen:", json.loads((DEV / "emergency_choice.json").read_text()))
-eg[["vix", "credit_jump", "Sharpe", "MaxDD", "Calmar"]].style.format({"Sharpe": "{:.3f}", "MaxDD": "{:.2%}", "Calmar": "{:.3f}"})""")
+md("""## 7. Pre-registered değişiklikler (docs/pre_registration.md)
+OOS'tan önce, kod yazılmadan **önce** iki değişiklik ve karar kuralları yazıya döküldü. Sonra sadece 2005–2016 verisinde denendi.
+
+**HMM persistence filtresi (%70 güven eşiği): reddedildi.** Turnover düşmedi (1.80 → 1.81). Teşhisimiz yanlış çıktı: HMM'nin yüksek turnover'ı rejimlerin sık değişmesinden değil, her ay yeniden eğitilen modelin ağırlıkları kaydırmasından kaynaklanıyor. Önceden yazılan kural gereği HMM filtresiz kaldı.
+
+**Yeni emergency kuralı (alarmda SPY yarıya): kabul edildi.** Eski kural hiçbir şeyi değiştirmiyordu. Yeni kural 2005–2016'da Calmar'ı 0.54'ten 0.62'ye çıkardı. Eşikler aynı ızgara ve aynı ölçütle seçildi. VIX 35 ile 40 neredeyse aynı sonucu veriyor, yani sonuç tek bir noktaya bağlı değil. VIX 25 ise çok sık alarm verip zarar ediyor.""")
+code("""dec = json.loads((DEV / "prereg_decisions.json").read_text())
+print(json.dumps(dec, indent=2, ensure_ascii=False))""")
+code("""eg = pd.read_csv(DEV / "emergency_grid_halve_spy.csv")
+piv = eg.pivot(index="vix", columns="credit_jump", values="Calmar")
+fig, ax = plt.subplots(figsize=(7, 3.5))
+styles = {0.3: ("#257de0", "-", 2, 8), 0.5: ("#f47230", "-", 5, 12), np.inf: ("#00b894", "--", 2, 7)}
+for c in piv.columns:
+    col, ls, lw, ms = styles[c]
+    lab = "kredi kontrolü yok" if np.isinf(c) else f"kredi sıçraması > {c}"
+    ax.plot(piv.index, piv[c], marker="o", ms=ms, color=col, ls=ls, lw=lw, label=lab)
+ax.annotate("0.5 ile 'yok' üst üste", (40, piv.loc[40.0, 0.5]), xytext=(0, -16), textcoords="offset points", fontsize=8, color=MUTED, ha="center")
+old = pd.read_csv(DEV / "emergency_grid.csv")["Calmar"].mean()
+ax.axhline(old, color=MUTED, ls="--", lw=1.5)
+ax.annotate(f"eski kural ≈ {old:.2f}", (piv.index[0], old), xytext=(0, -14), textcoords="offset points", fontsize=9, color=TEXT)
+ax.set_xlabel("VIX eşiği"); ax.set_ylabel("Calmar (2005–2016)")
+ax.set_title("Yeni emergency kuralı: eşik ızgarası", loc="left", color=TEXT); ax.legend(loc="lower right")
+plt.show()
+eg[["vix", "credit_jump", "Sharpe", "MaxDD", "Calmar", "Turnover/yr", "emergencies"]].style.format(
+    {"Sharpe": "{:.3f}", "MaxDD": "{:.1%}", "Calmar": "{:.3f}", "Turnover/yr": "{:.2f}"})""")
 
 md("""## 8. Out-of-sample (2017–2025)
 Bu bölüm, `python scripts/run_oos.py --confirm` **bir kez** çalıştırıldıktan sonra dolacak.""")

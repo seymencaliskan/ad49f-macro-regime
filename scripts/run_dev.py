@@ -3,7 +3,7 @@ import time
 from pathlib import Path
 
 import pandas as pd
-from common import BENCH, VERSIONS, args, log_experiment
+from common import BENCH, VERSIONS, args, final_versions, log_experiment
 
 from macroregime.config import Config
 from macroregime.pipeline import evaluate, load_all, run_benchmark, run_variant
@@ -15,13 +15,17 @@ def main():
     a = a.parse_args()
     out = Path(a.out) / "dev"
     out.mkdir(parents=True, exist_ok=True)
+    versions = dict(VERSIONS)
+    if (out / "prereg_decisions.json").exists():   # after the pre-registered step: final a-d
+        versions, _ = final_versions(out)
+        a.versions = ",".join(versions)
     base = Config()
     data = load_all(Path(a.raw), base)
     data["panel"].to_csv(out / "feature_panel.csv")
     start, end = "2005-01-01", base.dev_end
     rows, monthly = {}, {}
     for name in a.versions.split(","):
-        cfg = VERSIONS[name]
+        cfg = versions[name]
         t0 = time.time()
         sim = run_variant(cfg, data, end)
         m = evaluate(sim, data, start, end)

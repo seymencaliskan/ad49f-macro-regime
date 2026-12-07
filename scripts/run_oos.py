@@ -8,12 +8,11 @@ good or bad. Outputs:
   monthly_returns.csv, signals_*.csv      raw material for the report and the dashboard
 """
 import datetime as dt
-import json
 import sys
 from pathlib import Path
 
 import pandas as pd
-from common import BENCH, VERSIONS, args, git_hash, log_experiment
+from common import BENCH, args, final_versions, git_hash, log_experiment
 
 from macroregime.config import Config
 from macroregime.pipeline import evaluate, load_all, run_benchmark, run_variant
@@ -33,16 +32,14 @@ def main():
         sys.exit("Add --confirm. This is the one-time out-of-sample run.")
     if lock.exists() and not a.force:
         sys.exit(f"Out-of-sample already run: {lock.read_text()}")
-    choice = json.loads((dev / "emergency_choice.json").read_text())
+    versions, superseded = final_versions(dev)   # fails if the pre-registered dev step was not run
     out.mkdir(parents=True, exist_ok=True)
     lock.write_text(f"run at {dt.datetime.now().isoformat(timespec='seconds')} on commit {git_hash()}\n")
 
     base = Config()
     data = load_all(Path(a.raw), base)
-    versions = dict(VERSIONS)
-    versions["d_emergency"] = VERSIONS[choice["base_model"]].with_(
-        emergency=True, emergency_vix=choice["emergency_vix"],
-        emergency_credit_jump=choice["emergency_credit_jump"])
+    (out / "versions_used.txt").write_text("\n".join(f"{k}: {v!r}" for k, v in
+                                                      {**versions, **superseded}.items()))
     periods = {"dev": ("2005-01-01", base.dev_end), "oos": ("2017-01-01", base.oos_end)}
 
     summaries = {p: {} for p in periods}
@@ -100,10 +97,10 @@ def main():
                          **{c: row[(c, "mean")] for c in ["SPY", "IEF", "GLD", "CASH", "strategy"]}})
     pd.DataFrame(rows).to_csv(out / "returns_by_regime_oos.csv", index=False)
 
-    # every robustness variant tried on the dev sample is also reported out of sample
+    # every robustness variant and every superseded version is also reported out of sample
     from robustness_dev import variants
     rob = {}
-    for vname, cfg in variants():
+    for vname, cfg in list(variants()) + list(superseded.items()):
         sim = run_variant(cfg, data, base.oos_end)
         for per, (s_, e_) in periods.items():
             m = evaluate(sim, data, s_, e_)

@@ -1,0 +1,40 @@
+{
+  "hmm_persistence": {
+    "threshold_tested": 0.7,
+    "baseline": {
+      "Sharpe": 0.6902316900902776,
+      "MaxDD": -0.1555647172381731,
+      "Turnover/yr": 1.7962998905121816
+    },
+    "filtered": {
+      "Sharpe": 0.6590931852384119,
+      "MaxDD": -0.15605254257288803,
+      "Turnover/yr": 1.808702861926001
+    },
+    "report_only": {
+      "0.6": {
+        "Sharpe": 0.672770631320956,
+        "Turnover/yr": 1.8351790586775631
+      },
+      "0.8": {
+        "Sharpe": 0.6737670796953276,
+        "Turnover/yr": 1.7909295122219202
+      }
+    },
+    "rule": "keep if turnover falls and Sharpe drops by at most 0.05",
+    "keep_filter": false
+  },
+  "version_d": {
+    "base_model": "b_kmeans",
+    "rule": "halve_spy",
+    "emergency_vix": 40.0,
+    "emergency_credit_jump": 0.3,
+    "dev": {
+      "Sharpe": 0.8995118177818662,
+      "MaxDD": -0.1276586107150437,
+      "Calmar": 0.6209782538867825,
+      "Turnover/yr": 1.1568194295475627,
+      "emergencies": 10.0
+    }
+  }
+}

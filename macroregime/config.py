@@ -31,6 +31,7 @@ class Config:
     features: tuple = tuple(ALL_FEATURES)
     random_state: int = 42
     hmm_restarts: int = 3
+    hmm_persistence: float = 0.0        # >0: switch regime only if filtered prob of new regime >= this
 
     # --- weights ---
     max_weight: float = 0.60
@@ -46,6 +47,7 @@ class Config:
     emergency: bool = False
     emergency_vix: float = 35.0
     emergency_credit_jump: float = 0.50  # weekly rise in Baa-10y spread, percentage points
+    emergency_rule: str = "halve_spy"    # "halve_spy" (pre-registered, Dec 7) | "stress_weights" (original)
 
     @property
     def total_cost(self) -> float:

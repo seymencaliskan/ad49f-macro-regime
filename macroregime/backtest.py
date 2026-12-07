@@ -49,7 +49,8 @@ def make_signals(cfg: Config, panel: pd.DataFrame, monthly: pd.DataFrame) -> pd.
             stress_w = w
         else:
             Xz, _, _ = expanding_zscore(X, d)
-            labels = fit_regimes(Xz.values, cols, cfg.model, cfg.k, cfg.random_state, cfg.hmm_restarts)
+            labels = fit_regimes(Xz.values, cols, cfg.model, cfg.k, cfg.random_state, cfg.hmm_restarts,
+                                 cfg.hmm_persistence)
             labels = pd.Series(labels, index=Xz.index)
             cur = int(labels.iloc[-1])
             w, n = regime_weights(excess, labels, cur, d, cfg.static_weights, cfg.max_weight, cfg.shrink_n0)
@@ -89,9 +90,15 @@ def emergency_triggers(cfg: Config, market: pd.DataFrame, days: pd.DatetimeIndex
 
 def simulate(signals: pd.DataFrame, daily: pd.DataFrame, cost: float, lag: int = 1,
              start: str | None = None, end: str | None = None,
-             emergency_dates: list | None = None, rebalance: bool = True) -> dict:
+             emergency_dates: list | None = None, rebalance: bool = True,
+             emergency_rule: str = "halve_spy") -> dict:
     """Daily simulation. Weights drift with prices between trades. Cost = cost * sum |dw| over
-    risky assets (cash leg is free). rebalance=False means trade only once (buy-and-hold)."""
+    risky assets (cash leg is free). rebalance=False means trade only once (buy-and-hold).
+
+    Emergency rules (version d), applied on the trading day after a weekly trigger:
+      halve_spy       sell half of the CURRENT SPY holding into T-bills; at most once per calendar
+                      month; held until the next month-end rebalance (pre-registered Dec 7 2026)
+      stress_weights  move to the stress-regime weights of the latest signal (original rule)"""
     if daily[RISKY + ["CASH"]].isna().any().any():
         raise ValueError("daily returns contain NaN; pandas would silently drop them from the NAV")
     days = daily.index
@@ -100,7 +107,13 @@ def simulate(signals: pd.DataFrame, daily: pd.DataFrame, cost: float, lag: int =
         ex = _execution_day(days, d, lag)
         if ex is not None:
             targets[ex] = row[RISKY + ["CASH"]].astype(float)
-    if emergency_dates:
+    halve_days = set()
+    if emergency_dates and emergency_rule == "halve_spy":
+        for e in emergency_dates:
+            ex = _execution_day(days, e, lag)
+            if ex is not None and ex not in targets:
+                halve_days.add(ex)
+    elif emergency_dates and emergency_rule == "stress_weights":
         stress_cols = [f"stress_{a}" for a in RISKY]
         for e in emergency_dates:
             ex = _execution_day(days, e, lag)
@@ -125,7 +138,8 @@ def simulate(signals: pd.DataFrame, daily: pd.DataFrame, cost: float, lag: int =
     w = pd.Series(0.0, index=RISKY + ["CASH"])
     w["CASH"] = 1.0
     nav, navs, costs, wlog, turns = 1.0, [], [], [], []
-    started = False
+    started, halved_month = False, None
+    emergencies = []
     for t in sim_days:
         r = daily.loc[t, RISKY + ["CASH"]]
         if started:
@@ -141,6 +155,15 @@ def simulate(signals: pd.DataFrame, daily: pd.DataFrame, cost: float, lag: int =
             w = tgt.copy()
             turns.append((t, turn))
             started = True
+        elif started and t in halve_days and halved_month != (t.year, t.month):
+            sold = float(w["SPY"]) / 2
+            c = cost * sold
+            nav *= 1 - c
+            w["SPY"] -= sold
+            w["CASH"] += sold
+            turns.append((t, sold))
+            emergencies.append(t)
+            halved_month = (t.year, t.month)
         if started:
             navs.append((t, nav))
             costs.append((t, c))
@@ -148,7 +171,7 @@ def simulate(signals: pd.DataFrame, daily: pd.DataFrame, cost: float, lag: int =
     nav_s = pd.Series(dict(navs))
     turn_s = pd.Series(dict(turns)) if turns else pd.Series(dtype=float)
     return {"nav": nav_s, "costs": pd.Series(dict(costs)), "weights": pd.DataFrame(wlog),
-            "turnover": turn_s}
+            "turnover": turn_s, "emergencies": emergencies}
 
 
 def monthly_from_nav(nav: pd.Series) -> pd.Series:

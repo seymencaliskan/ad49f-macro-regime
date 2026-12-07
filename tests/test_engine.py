@@ -90,3 +90,27 @@ def test_simulate_refuses_nan_returns():
     sig = fixed_signals({"SPY": 1.0}, "2020-01-31", "2020-01-31")
     with pytest.raises(ValueError):
         simulate(sig, d, cost=0.0, lag=1)
+
+
+def test_persistent_path_needs_confidence_to_switch():
+    from macroregime.regimes import persistent_path
+    p = np.array([[0.9, 0.1], [0.4, 0.6], [0.25, 0.75], [0.6, 0.4], [0.2, 0.8]])
+    assert list(persistent_path(p, 0.7)) == [0, 0, 1, 1, 1]
+    assert list(p.argmax(axis=1)) == [0, 1, 1, 0, 1]
+
+
+def test_emergency_halves_current_spy_once_per_month():
+    d = _daily(n=80)
+    sig = fixed_signals({"SPY": 0.6, "IEF": 0.4}, "2020-01-31", "2020-02-29")
+    days = d.index
+    triggers = [pd.Timestamp("2020-02-07"), pd.Timestamp("2020-02-14")]  # two triggers in Feb
+    sim = simulate(sig, d, cost=0.001, lag=1, emergency_dates=triggers, emergency_rule="halve_spy")
+    assert sim["emergencies"] == [pd.Timestamp("2020-02-10")]            # only the first one acts
+    w = sim["weights"]
+    before = w.loc["2020-02-07", "SPY"] * (1 + d.loc["2020-02-10", "SPY"]) / (
+        (w.loc["2020-02-07"] * (1 + d.loc["2020-02-10"])).sum())
+    assert w.loc["2020-02-10", "SPY"] == pytest.approx(before / 2)
+    assert w.loc["2020-02-10"].sum() == pytest.approx(1.0)
+    assert sim["turnover"].loc["2020-02-10"] == pytest.approx(before / 2)
+    # back to target at the next month-end rebalance
+    assert w.loc["2020-03-02", "SPY"] == pytest.approx(0.6)

@@ -25,14 +25,17 @@ def _corrupt(data, D):
     return out
 
 
-@pytest.mark.parametrize("model", ["kmeans", "hmm"])
-def test_decisions_unchanged_by_future_data(synth_dir, model):
-    cfg = Config(model=model, k=3, hmm_restarts=1, feature_start="1990-01-31")
+@pytest.mark.parametrize("model,persist,emerg", [("kmeans", 0.0, False), ("hmm", 0.0, False),
+                                                 ("hmm", 0.7, False), ("kmeans", 0.0, True)])
+def test_decisions_unchanged_by_future_data(synth_dir, model, persist, emerg):
+    cfg = Config(model=model, k=3, hmm_restarts=1, feature_start="1990-01-31",
+                 hmm_persistence=persist, emergency=emerg, emergency_vix=25.0)
     data = load_all(synth_dir, cfg)
     end = "2009-06-30"
-    a = run_variant(cfg, data, end)["signals"].loc[:D]
-    b = run_variant(cfg, _corrupt(data, D), end)["signals"].loc[:D]
-    pd.testing.assert_frame_equal(a, b)
+    ra, rb = run_variant(cfg, data, end), run_variant(cfg, _corrupt(data, D), end)
+    pd.testing.assert_frame_equal(ra["signals"].loc[:D], rb["signals"].loc[:D])
+    # the simulated portfolio up to D (incl. emergency trades) must not change either
+    pd.testing.assert_series_equal(ra["nav"].loc[:D], rb["nav"].loc[:D])
 
 
 def test_vintage_respects_publication_date(synth_dir):
