@@ -99,6 +99,19 @@ def main():
             rows.append({"model": name, "regime": int(r_), "months": int(row[("SPY", "count")]),
                          **{c: row[(c, "mean")] for c in ["SPY", "IEF", "GLD", "CASH", "strategy"]}})
     pd.DataFrame(rows).to_csv(out / "returns_by_regime_oos.csv", index=False)
+
+    # every robustness variant tried on the dev sample is also reported out of sample
+    from robustness_dev import variants
+    rob = {}
+    for vname, cfg in variants():
+        sim = run_variant(cfg, data, base.oos_end)
+        for per, (s_, e_) in periods.items():
+            m = evaluate(sim, data, s_, e_)
+            rob[(vname, per)] = m
+            log_experiment(Path(a.out), vname, cfg, per, m)
+    r = pd.DataFrame(rob).T
+    r.index.names = ["variant", "period"]
+    r.to_csv(out / "robustness_oos.csv")
     print(pd.DataFrame(summaries["oos"]).T.round(3).to_string())
 
 

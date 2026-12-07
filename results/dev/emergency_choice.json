@@ -1,0 +1,5 @@
+{
+  "base_model": "b_kmeans",
+  "emergency_vix": 30.0,
+  "emergency_credit_jump": 0.3
+}
