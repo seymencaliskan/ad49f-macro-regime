@@ -220,7 +220,7 @@ code("""if (EV / "peers_summary.csv").exists():
         {"CAGR": "{:.1%}", "Vol": "{:.1%}", "Sharpe": "{:.2f}", "MaxDD": "{:.1%}", "Calmar": "{:.2f}"}))
     stl = pd.read_csv(EV / "peers_style.csv", index_col=0, parse_dates=True)
     funds = list(stl["fund"].unique())
-    fig, axes = plt.subplots(1, len(funds) + 1, figsize=(15, 3.6), sharey=True)
+    fig, axes = plt.subplots(1, len(funds) + 1, figsize=(15, 3.6), sharey=True, sharex=True)
     own = sig[["SPY", "IEF", "GLD", "CASH"]].clip(lower=0) * 100
     panels = [("Bizim K-Means (gerçek ağırlık)", own)] + [(f, stl[stl.fund == f][["SPY", "IEF", "GLD", "CASH"]] * 100) for f in funds]
     for ax, (title, w) in zip(axes, panels):
