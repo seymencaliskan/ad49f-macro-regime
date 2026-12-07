@@ -29,7 +29,7 @@ def final_versions(dev_dir: Path) -> dict:
     d = base.with_(emergency=True, emergency_rule="halve_spy", emergency_vix=vd["emergency_vix"],
                    emergency_credit_jump=vd["emergency_credit_jump"])
     main = {"a_static": VERSIONS["a_static"], "b_kmeans": VERSIONS["b_kmeans"], "c_hmm": c,
-            "d_emergency": d}
+            "d_emergency": d, "e_trend": d.with_(trend_filter=True)}
     old = json.loads((dev_dir / "emergency_choice.json").read_text())
     superseded = {
         "c_hmm_unfiltered" if c.hmm_persistence else "c_hmm_persist0.7":

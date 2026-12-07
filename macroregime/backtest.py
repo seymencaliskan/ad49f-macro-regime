@@ -40,6 +40,7 @@ def make_signals(cfg: Config, panel: pd.DataFrame, monthly: pd.DataFrame) -> pd.
     X_all = panel.loc[cfg.feature_start:, cols].dropna()
     excess = monthly[RISKY].sub(monthly["CASH"], axis=0)
     dates = pd.date_range(cfg.backtest_start, cfg.oos_end, freq="ME")
+    spy_index = (1 + monthly["SPY"].dropna()).cumprod()   # total-return price, month-end
     out = []
     for d in dates:
         row = {"date": d, "regime": np.nan, "n_regime": 0}
@@ -58,6 +59,12 @@ def make_signals(cfg: Config, panel: pd.DataFrame, monthly: pd.DataFrame) -> pd.
                                          cfg.max_weight, cfg.shrink_n0)
             row |= {"regime": cur, "n_regime": n}
         row |= {a: w.get(a, 0.0) for a in RISKY}
+        if cfg.trend_filter:
+            px = spy_index.loc[:d]
+            below = len(px) >= cfg.trend_months and px.iloc[-1] < px.iloc[-cfg.trend_months:].mean()
+            row["trend_off"] = bool(below)
+            if below:
+                row["SPY"] = 0.0
         row["CASH"] = 1 - sum(row[a] for a in RISKY)
         row |= {f"stress_{a}": stress_w.get(a, 0.0) for a in RISKY}
         out.append(row)

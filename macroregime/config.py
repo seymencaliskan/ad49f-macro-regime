@@ -43,6 +43,10 @@ class Config:
     cost_bps: float = 5.0
     slippage_bps: float = 2.0
 
+    # --- trend filter (version e, Faber 2007): SPY below its 10-month SMA -> SPY weight to T-bills
+    trend_filter: bool = False
+    trend_months: int = 10
+
     # --- emergency check (version d) ---
     emergency: bool = False
     emergency_vix: float = 35.0

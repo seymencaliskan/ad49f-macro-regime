@@ -25,11 +25,13 @@ def _corrupt(data, D):
     return out
 
 
-@pytest.mark.parametrize("model,persist,emerg", [("kmeans", 0.0, False), ("hmm", 0.0, False),
-                                                 ("hmm", 0.7, False), ("kmeans", 0.0, True)])
-def test_decisions_unchanged_by_future_data(synth_dir, model, persist, emerg):
+@pytest.mark.parametrize("model,persist,emerg,trend", [("kmeans", 0.0, False, False),
+                                                       ("hmm", 0.0, False, False),
+                                                       ("hmm", 0.7, False, False),
+                                                       ("kmeans", 0.0, True, True)])
+def test_decisions_unchanged_by_future_data(synth_dir, model, persist, emerg, trend):
     cfg = Config(model=model, k=3, hmm_restarts=1, feature_start="1990-01-31",
-                 hmm_persistence=persist, emergency=emerg, emergency_vix=25.0)
+                 hmm_persistence=persist, emergency=emerg, emergency_vix=25.0, trend_filter=trend)
     data = load_all(synth_dir, cfg)
     end = "2009-06-30"
     ra, rb = run_variant(cfg, data, end), run_variant(cfg, _corrupt(data, D), end)

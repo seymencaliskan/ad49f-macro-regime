@@ -114,3 +114,20 @@ def test_emergency_halves_current_spy_once_per_month():
     assert sim["turnover"].loc["2020-02-10"] == pytest.approx(before / 2)
     # back to target at the next month-end rebalance
     assert w.loc["2020-03-02", "SPY"] == pytest.approx(0.6)
+
+
+def test_trend_filter_moves_spy_to_cash_below_10m_average():
+    from macroregime.backtest import make_signals
+    from macroregime.config import Config
+    idx = pd.date_range("2004-12-31", periods=24, freq="ME")
+    spy = [0.01] * 12 + [-0.05] * 4 + [0.03] * 8     # rally, sell-off, recovery
+    monthly = pd.DataFrame({"SPY": spy, "IEF": 0.0, "GLD": 0.0, "CASH": 0.0}, index=idx)
+    panel = pd.DataFrame(index=idx)
+    cfg = Config(model="static", trend_filter=True, backtest_start="2004-12-31", oos_end=str(idx[-1].date()))
+    sig = make_signals(cfg, panel.reindex(columns=list(cfg.features)), monthly)
+    px = (1 + monthly["SPY"]).cumprod()
+    expect = (px < px.rolling(10).mean())
+    assert (sig["trend_off"] == expect).all()
+    assert (sig.loc[sig["trend_off"], "SPY"] == 0).all()
+    assert np.allclose(sig[["SPY", "IEF", "GLD", "CASH"]].sum(axis=1), 1)
+    assert not sig["trend_off"].iloc[:9].any()       # inactive until 10 prices exist

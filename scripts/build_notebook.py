@@ -35,9 +35,9 @@ DEV, OOS = ROOT / "results" / "dev", ROOT / "results" / "oos"
 
 # Renkler: sabit sırada kategorik palet (renk körlüğü testi yapıldı); metin her zaman nötr gri
 COL = {"b_kmeans": "#257de0", "c_hmm": "#f47230", "a_static": "#00b894",
-       "bench_6040": "#f2a600", "bench_spy": "#ee7fac", "d_emergency": "#6a4ce2"}
+       "bench_6040": "#f2a600", "bench_spy": "#ee7fac", "d_emergency": "#6a4ce2", "e_trend": "#008a17"}
 NAME = {"b_kmeans": "K-Means rejim", "c_hmm": "HMM rejim", "a_static": "Eşit dağılım (1/3)",
-        "bench_6040": "60/40 SPY/IEF", "bench_spy": "SPY al-tut", "d_emergency": "K-Means + emergency"}
+        "bench_6040": "60/40 SPY/IEF", "bench_spy": "SPY al-tut", "d_emergency": "K-Means + emergency", "e_trend": "+ trend filtresi (e)"}
 ASSET_COL = {"SPY": "#257de0", "IEF": "#f47230", "GLD": "#00b894", "CASH": "#f2a600"}
 REGIME_COL = ["#84b9f3", "#257de0", "#0f4a96", "#0e3d7e"]   # tek renk tonu: açık = sakin, koyu = stres
 TEXT, MUTED = "#191919", "#666666"
@@ -98,7 +98,7 @@ code("""def dd(r):
     w = (1 + r.dropna()).cumprod(); peak = np.maximum.accumulate(np.r_[1.0, w.values])[1:]
     return pd.Series(w.values / peak - 1, index=w.index)
 fig, ax = plt.subplots()
-for k in ["bench_6040", "a_static", "b_kmeans", "d_emergency"]:
+for k in ["bench_6040", "a_static", "b_kmeans", "d_emergency", "e_trend"]:
     d = dd(mr[k]); ax.plot(d.index, d.values * 100, color=COL[k], label=NAME[k])
 ax.axhline(0, color="#999999", lw=1)
 ax.set_ylabel("Zirveden düşüş (%)"); ax.set_title("Drawdown, 2005–2016", loc="left", color=TEXT)
@@ -175,7 +175,20 @@ plt.show()
 eg[["vix", "credit_jump", "Sharpe", "MaxDD", "Calmar", "Turnover/yr", "emergencies"]].style.format(
     {"Sharpe": "{:.3f}", "MaxDD": "{:.1%}", "Calmar": "{:.3f}", "Turnover/yr": "{:.2f}"})""")
 
-md("""## 8. Out-of-sample (2017–2025)
+md("""## 8. Versiyon e: trend filtresi (Faber, 2007)
+Kural: Ay sonunda SPY son 10 ayın ortalama fiyatının altındaysa, SPY payı bir ay boyunca nakde geçer. Hiçbir parametre ayarlanmadı, 10 ay literatürden olduğu gibi alındı. Amaç belirli bir kriz değil, makro verinin geç fark ettiği her türlü hızlı çöküşü yakalamak. Alttaki grafikte filtrenin "kapalı" olduğu aylar gri bantla gösteriliyor.""")
+code("""se = pd.read_csv(DEV / "signals_e_trend.csv", index_col=0, parse_dates=True).loc[:"2016-12-31"]
+fig, ax = plt.subplots()
+for k in ["b_kmeans", "d_emergency", "e_trend"]:
+    d_ = dd(mr[k]); ax.plot(d_.index, d_.values * 100, color=COL[k], label=NAME[k])
+for t in se.index[se["trend_off"].astype(bool)]:
+    ax.axvspan(t, t + pd.offsets.MonthEnd(1), color="#dddddd", lw=0, zorder=0)
+ax.axhline(0, color="#999999", lw=1); ax.set_ylabel("Zirveden düşüş (%)")
+ax.set_title("Drawdown: trend filtresi SPY'yi nakde aldığında (gri)", loc="left", color=TEXT)
+ax.legend(loc="lower right"); plt.show()
+print("Filtrenin kapalı olduğu ay sayısı:", int(se["trend_off"].sum()))""")
+
+md("""## 9. Out-of-sample (2017–2025)
 Bu bölüm, `python scripts/run_oos.py --confirm` **bir kez** çalıştırıldıktan sonra dolacak.""")
 code("""if (OOS / "summary_oos.csv").exists():
     print((OOS / "LOCK").read_text())

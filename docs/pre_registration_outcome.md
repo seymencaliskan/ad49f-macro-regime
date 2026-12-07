@@ -17,3 +17,17 @@ hurts (Calmar 0.49), so the threshold matters and is a real overfitting risk to 
 **Final versions for the out-of-sample run:** a) static, b) K-Means k=3, c) HMM k=3 unfiltered,
 d) K-Means + halve-SPY emergency (VIX 40, credit 0.3). Superseded variants (old emergency rule, filtered HMM)
 and all robustness variants are also reported out of sample.
+
+## Version e (addendum): d + 10-month trend filter on SPY
+
+Development sample 2005-2016, 7 bps costs (`results/dev/summary.csv`):
+
+| | Sharpe | Max drawdown | Calmar | Turnover / yr |
+|---|---|---|---|---|
+| d) K-Means + emergency | 0.90 | -12.8% | 0.62 | 1.16 |
+| e) d + trend filter | 0.87 | **-7.1%** | **1.03** | 1.22 |
+
+The filter held SPY in T-bills for 29 of 144 months, mostly Dec 2007 - May 2009. It cut the worst drawdown
+almost in half at the cost of a little return (CAGR 7.9% -> 7.3%) from false alarms in 2010, 2011 and 2015-16
+("whipsaws": the filter sells, then the market recovers). Version e is reported alongside a-d out of sample;
+it does not replace the pre-registered primary strategy (b).
