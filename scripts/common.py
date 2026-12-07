@@ -60,6 +60,8 @@ def git_hash():
 
 def log_experiment(out: Path, name: str, cfg, period: str, metrics: dict):
     """Every variant ever run is appended here: this is the honest record of what we tried."""
+    keys = ["CAGR", "Vol", "Sharpe", "Sortino", "MaxDD", "Calmar", "Months", "Turnover/yr"]
+    metrics = {k: metrics.get(k, float("nan")) for k in keys}   # fixed schema
     path = out / "experiments_log.csv"
     new = not path.exists()
     with open(path, "a", newline="") as f:

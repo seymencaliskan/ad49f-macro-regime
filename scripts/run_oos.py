@@ -111,6 +111,10 @@ def main():
     r.to_csv(out / "robustness_oos.csv")
     print(pd.DataFrame(summaries["oos"]).T.round(3).to_string())
 
+    # pre-registered evaluation (addendum 2)
+    import evaluate
+    evaluate.run("oos", a.raw, a.out)
+
 
 if __name__ == "__main__":
     main()
