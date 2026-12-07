@@ -97,3 +97,28 @@ inactive until 10 month-end prices exist.
 **Version e = version d + this trend filter.** It is an additional version: a-d and the success criteria in
 section 5 are unchanged. Version e is evaluated on 2005-2016, then reported out of sample like every other
 version, whatever its result. 10 months is fixed and is not varied.
+
+## Addendum 2 (7 December 2026, before any out-of-sample run): evaluation additions
+
+These change how results are *measured and reported*, not any trading rule. They are fixed now so that we
+cannot pick the flattering statistic after seeing 2017-2025.
+
+1. **Is the Sharpe difference real?** For each version vs 60/40 and vs the static mix: paired circular
+   block bootstrap of monthly excess returns (block = 6 months, 5,000 resamples, seed 42). Reported: Sharpe
+   difference, 95% interval, and the share of resamples in which the difference is <= 0 (one-sided p-value).
+2. **Deflated Sharpe Ratio** (Bailey & López de Prado, 2014) for each version, using the number of distinct
+   configurations in `results/experiments_log.csv` (development sample) as the number of trials and the
+   variance of their Sharpe ratios. Reported as the probability that the true Sharpe is above zero after
+   accounting for how much we searched.
+3. **Calendar-year returns** of every version and benchmark.
+4. **Regime profile:** average of each indicator in the months the live K-Means model assigned to each regime,
+   with the number of months, so each regime can be described in economic terms.
+5. **Professional peers** (real funds, after fees; daily prices from Yahoo): BlackRock Global Allocation
+   (MALOX, global tactical allocation), PIMCO All Asset (PAAIX, macro / real-return allocation), Invesco
+   Balanced-Risk Allocation (ABRZX, risk parity), and Vanguard Balanced Index (VBIAX, a real 60/40 fund).
+   The list is fixed now. A fund whose data starts after January 2005 is compared from its first full month.
+   For each: the same metrics as our versions, and a **returns-based style analysis** (Sharpe, 1992): rolling
+   36-month regression of the fund's monthly returns on SPY, IEF, GLD and T-bills with weights >= 0 summing
+   to 1, which estimates how much stock / bond / gold / cash the fund effectively held over time. Limitation:
+   only funds that still exist today are on the list (survivorship bias), and the funds are global while our
+   universe is US-only.
