@@ -1,0 +1,73 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from macroregime.backtest import RISKY, fixed_signals, monthly_from_nav, simulate
+from macroregime.weights import regime_weights
+
+
+def _daily(n=60, seed=1):
+    rng = np.random.default_rng(seed)
+    idx = pd.bdate_range("2020-01-01", periods=n)
+    d = pd.DataFrame(rng.normal(0, 0.01, (n, 3)), index=idx, columns=RISKY)
+    d["CASH"] = 0.0001
+    return d
+
+
+def test_buy_and_hold_matches_price_path():
+    d = _daily()
+    sig = fixed_signals({"SPY": 1.0}, "2020-01-31", "2020-03-31")
+    sim = simulate(sig, d, cost=0.0, lag=1, rebalance=False)
+    first = sim["nav"].index[0]
+    expected = (1 + d.loc[d.index > first, "SPY"]).prod()
+    assert sim["nav"].iloc[-1] == pytest.approx(expected)
+
+
+def test_cost_charged_on_traded_amount():
+    d = _daily()
+    sig = fixed_signals({"SPY": 1.0}, "2020-01-31", "2020-01-31")
+    sim = simulate(sig, d, cost=0.0007, lag=1)
+    assert sim["nav"].iloc[0] == pytest.approx(1 - 0.0007)   # bought 100% SPY from cash
+
+
+def test_execution_lag_one_day():
+    d = _daily()
+    sig = fixed_signals({"SPY": 1.0}, "2020-01-31", "2020-01-31")
+    sim = simulate(sig, d, cost=0.0, lag=1)
+    assert sim["nav"].index[0] == pd.Timestamp("2020-02-03")  # first trading day after Jan 31
+
+
+def test_weights_drift_between_rebalances():
+    d = _daily()
+    sig = fixed_signals({"SPY": 0.5, "IEF": 0.5}, "2020-01-31", "2020-01-31")
+    sim = simulate(sig, d, cost=0.0, lag=1)
+    w = sim["weights"].iloc[-1]
+    assert w.sum() == pytest.approx(1.0)
+    assert w["SPY"] != pytest.approx(0.5)
+
+
+def test_monthly_from_nav_includes_first_month():
+    idx = pd.to_datetime(["2020-01-02", "2020-01-31", "2020-02-28"])
+    m = monthly_from_nav(pd.Series([1.0, 1.1, 1.21], index=idx))
+    assert list(m.round(6)) == [0.1, 0.1]
+
+
+def test_regime_weights_cap_and_cash():
+    idx = pd.date_range("2010-01-31", periods=40, freq="ME")
+    ex = pd.DataFrame({"SPY": 0.02, "IEF": -0.01, "GLD": -0.01}, index=idx)
+    ex["SPY"] += np.random.default_rng(0).normal(0, 0.01, 40)
+    ex["IEF"] += np.random.default_rng(1).normal(0, 0.01, 40)
+    ex["GLD"] += np.random.default_rng(2).normal(0, 0.01, 40)
+    labels = pd.Series(0, index=idx)
+    w, n = regime_weights(ex, labels, 0, idx[-1], {"SPY": 1/3, "IEF": 1/3, "GLD": 1/3}, 0.6, 0)
+    assert n == 39                       # last month's next return is not yet known
+    assert w["SPY"] == pytest.approx(0.6)  # capped
+    assert w.sum() <= 1 + 1e-12 and (w >= 0).all()
+
+
+def test_regime_weights_ignore_unrealised_returns():
+    idx = pd.date_range("2010-01-31", periods=10, freq="ME")
+    ex = pd.DataFrame(0.0, index=idx, columns=RISKY)
+    labels = pd.Series(0, index=idx)
+    _, n = regime_weights(ex, labels, 0, idx[4], {"SPY": 1/3, "IEF": 1/3, "GLD": 1/3}, 0.6, 0)
+    assert n <= 4

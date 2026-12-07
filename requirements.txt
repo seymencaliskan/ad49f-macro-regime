@@ -1,0 +1,10 @@
+pandas>=2.2
+numpy>=1.26
+scipy>=1.11
+scikit-learn>=1.4
+hmmlearn>=0.3
+yfinance>=0.2.40
+requests>=2.31
+python-dotenv>=1.0
+pytest>=8
+matplotlib>=3.8
