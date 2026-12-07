@@ -188,7 +188,53 @@ ax.set_title("Drawdown: trend filtresi SPY'yi nakde aldığında (gri)", loc="le
 ax.legend(loc="lower right"); plt.show()
 print("Filtrenin kapalı olduğu ay sayısı:", int(se["trend_off"].sum()))""")
 
-md("""## 9. Out-of-sample (2017–2025)
+md("""## 9. Sonuçlar şans eseri mi? (2005–2016)
+**Bootstrap testi:** 144 ayı 6'şar aylık bloklar halinde rastgele yeniden örnekleyip Sharpe farkını 5.000 kez hesapladık. `p_one_sided` değeri, farkın sıfır ya da negatif çıktığı örneklerin oranı. Bu oran ne kadar küçükse fark o kadar "gerçek" demektir; 0.05 altı genelde anlamlı kabul edilir.
+
+**Deflated Sharpe (DSR):** 58 farklı ayar denedik. Bu kadar denemede en iyisinin şans eseri ne kadar iyi görünebileceğini (`sr0_ann`) hesaplayıp Sharpe'ı buna göre "cezalandırıyor". DSR, gerçek Sharpe'ın sıfırdan büyük olma olasılığı.""")
+code("""EV = DEV / "evaluation"
+sig_t = pd.read_csv(EV / "significance.csv")
+display(sig_t.assign(strategy=sig_t.strategy.map(lambda k: NAME.get(k, k)), vs=sig_t.vs.map(lambda k: NAME.get(k, k)))
+        .style.format({"diff": "{:+.2f}", "ci_low": "{:+.2f}", "ci_high": "{:+.2f}", "p_one_sided": "{:.2f}"}).hide(axis="index"))
+pd.read_csv(EV / "deflated_sharpe.csv", index_col=0).rename(index=NAME)[["sharpe_ann", "sr0_ann", "DSR"]].style.format("{:.2f}")""")
+md("""**Nasıl okunmalı?** 12 yıllık veriyle hiçbir versiyonun Sharpe farkı istatistiksel olarak anlamlı değil, p değerleri 0.10–0.40 arasında. Yani "daha yüksek Sharpe" iddiası zayıf. Stratejinin asıl güçlü yanı **drawdown'ı azaltması**. Raporda bu ayrımı dürüstçe yapmak gerekiyor.""")
+
+md("""## 10. Yıl yıl getiriler""")
+code("""yr = pd.read_csv(EV / "yearly_returns.csv", index_col=0).rename(columns=NAME)
+yr.style.format("{:.1%}").background_gradient(cmap="RdBu", vmin=-0.3, vmax=0.3, axis=None)""")
+
+md("""## 11. Rejimler ekonomik olarak ne anlama geliyor?
+Modelin canlı olarak her rejime koyduğu aylarda göstergelerin ortalaması:""")
+code("""pd.read_csv(EV / "regime_profile.csv", index_col=0).style.format("{:.2f}").format({"months": "{:.0f}"})""")
+md("""- **Rejim 0 (sakin, 107 ay):** düşük VIX, normal eğri, büyüyen sanayi.
+- **Rejim 1 (ısınma, 15 ay):** daha yüksek enflasyon ve VIX, ama büyüme devam ediyor.
+- **Rejim 2 (stres, 22 ay):** VIX 33, kredi spread'i %4, işsizlik artıyor, sanayi üretimi yıllık −%6. Yani resesyon.
+
+K-Means'e kimse "resesyon" diye bir etiket vermedi. Model bu grupları kendi buldu; bu, **unsupervised learning**'in gücünü gösteren bir örnek.""")
+
+md("""## 12. Profesyonellerle kıyas: benzer stratejili gerçek fonlar
+Fon getirileri yönetim ücretleri düşüldükten sonraki rakamlar. **Style analysis** her fonun aylık getirisini SPY, IEF, GLD ve nakit ile açıklayan bir regresyon (ağırlıklar ≥ 0, toplamı 1, 36 aylık kayan pencere). Sonuç, fonun o dönemde örtük olarak ne tuttuğunun bir tahmini. R², bu dört varlığın fonu ne kadar iyi açıkladığını gösteriyor. Fonlar global çalıştığı için R² 1'in altında kalıyor.""")
+code("""if (EV / "peers_summary.csv").exists():
+    ps = pd.read_csv(EV / "peers_summary.csv", index_col=0)
+    display(ps.rename(index=NAME)[["name", "first_month", "CAGR", "Vol", "Sharpe", "MaxDD", "Calmar"]].style.format(
+        {"CAGR": "{:.1%}", "Vol": "{:.1%}", "Sharpe": "{:.2f}", "MaxDD": "{:.1%}", "Calmar": "{:.2f}"}))
+    stl = pd.read_csv(EV / "peers_style.csv", index_col=0, parse_dates=True)
+    funds = list(stl["fund"].unique())
+    fig, axes = plt.subplots(1, len(funds) + 1, figsize=(15, 3.6), sharey=True)
+    own = sig[["SPY", "IEF", "GLD", "CASH"]].clip(lower=0) * 100
+    panels = [("Bizim K-Means (gerçek ağırlık)", own)] + [(f, stl[stl.fund == f][["SPY", "IEF", "GLD", "CASH"]] * 100) for f in funds]
+    for ax, (title, w) in zip(axes, panels):
+        ax.stackplot(w.index, *[w[c] for c in w.columns], colors=[ASSET_COL[c] for c in w.columns],
+                     edgecolor="white", linewidth=0.3, labels=["SPY", "IEF", "GLD", "Nakit"])
+        ax.set_title(title, loc="left", fontsize=9, color=TEXT); ax.set_ylim(0, 100)
+        ax.xaxis.set_major_locator(mdates.YearLocator(4)); ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+    axes[0].set_ylabel("Ağırlık (%)"); axes[0].legend(ncol=4, loc="upper left", bbox_to_anchor=(0, -0.12), fontsize=8)
+    plt.tight_layout(); plt.show()
+    display(stl.groupby("fund")["R2"].mean().rename("ortalama R²").to_frame().style.format("{:.2f}"))
+else:
+    print("Fon verisi henüz indirilmedi (Actions → download-data → peers).")""")
+
+md("""## 13. Out-of-sample (2017–2025)
 Bu bölüm, `python scripts/run_oos.py --confirm` **bir kez** çalıştırıldıktan sonra dolacak.""")
 code("""if (OOS / "summary_oos.csv").exists():
     print((OOS / "LOCK").read_text())
