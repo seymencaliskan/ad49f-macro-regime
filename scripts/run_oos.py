@@ -112,8 +112,8 @@ def main():
     print(pd.DataFrame(summaries["oos"]).T.round(3).to_string())
 
     # pre-registered evaluation (addendum 2)
-    import evaluate
-    evaluate.run("oos", a.raw, a.out)
+    import evaluate as evaluation_script   # not "evaluate": that name is the metrics function above
+    evaluation_script.run("oos", a.raw, a.out)
 
 
 if __name__ == "__main__":
