@@ -122,3 +122,16 @@ cannot pick the flattering statistic after seeing 2017-2025.
    to 1, which estimates how much stock / bond / gold / cash the fund effectively held over time. Limitation:
    only funds that still exist today are on the list (survivorship bias), and the funds are global while our
    universe is US-only.
+
+## Addendum 3 (7 December 2026, before any out-of-sample run): test of the crisis-protection claim
+
+The strategy's stated goal (proposal, section 2) is smaller losses in bad times, not a higher Sharpe. On
+2005-2016 no Sharpe difference was statistically significant, so we add one test of the actual claim:
+
+- **Statistic:** CVaR 5% = average monthly return in the worst 5% of months (total returns, after costs).
+- **Test:** for each version vs 60/40 and vs the static mix, the same paired circular block bootstrap as in
+  addendum 2 (block 6 months, 5,000 resamples, seed 42) of the difference CVaR(version) - CVaR(benchmark).
+  A positive difference means the version loses less in its worst months. Reported: difference, 95% interval
+  and the share of resamples with difference <= 0 (one-sided p-value).
+- This is the only test added. Block size, the 5% level and the benchmarks are fixed and will not be changed
+  after seeing results.
