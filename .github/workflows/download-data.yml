@@ -2,6 +2,12 @@ name: download-data
 # Manual trigger: downloads FRED/ALFRED + Yahoo data on a GitHub runner and commits data/raw/.
 on:
   workflow_dispatch:
+    inputs:
+      what:
+        description: "Which data to download"
+        type: choice
+        default: all
+        options: [all, fred, prices, peers]
 permissions:
   contents: write
 jobs:
@@ -13,7 +19,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: python scripts/download_data.py
+      - run: python scripts/download_data.py ${{ inputs.what }}
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
       - run: pytest -q
