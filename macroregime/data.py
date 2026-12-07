@@ -12,7 +12,7 @@ import time
 import pandas as pd
 import requests
 
-from .config import ASSETS, CASH_SERIES, MACRO_SERIES, MARKET_SERIES, RAW_DIR
+from .config import ASSETS, CASH_SERIES, MACRO_SERIES, MARKET_SERIES, PEERS, RAW_DIR
 
 FRED_URL = "https://api.stlouisfed.org/fred/series/observations"
 
@@ -65,16 +65,17 @@ def download_fred(out_dir=RAW_DIR) -> None:
         cur.to_csv(out_dir / f"{sid}_latest.csv", index=False)
 
 
-def download_prices(out_dir=RAW_DIR, start="2002-01-01", end=None, retries=5) -> None:
+def download_prices(out_dir=RAW_DIR, start="2002-01-01", end=None, retries=5,
+                    tickers=None, filename="prices.csv", min_rows=1000) -> None:
     """One ticker at a time with retries: a combined request can silently return an empty column."""
     import yfinance as yf
     out_dir.mkdir(parents=True, exist_ok=True)
     cols = {}
-    for t in ASSETS:
+    for t in (tickers or ASSETS):
         for attempt in range(retries):
             df = yf.download(t, start=start, end=end, auto_adjust=True, progress=False,
                              multi_level_index=False)
-            if df is not None and len(df) and df["Close"].notna().sum() > 1000:
+            if df is not None and len(df) and df["Close"].notna().sum() > min_rows:
                 cols[t] = df["Close"]
                 break
             time.sleep(5 * (attempt + 1))
@@ -82,7 +83,7 @@ def download_prices(out_dir=RAW_DIR, start="2002-01-01", end=None, retries=5) ->
             raise RuntimeError(f"Yahoo download failed for {t}")
     px = pd.DataFrame(cols)
     px.index.name = "date"
-    px.to_csv(out_dir / "prices.csv")
+    px.to_csv(out_dir / filename)
     print(f"prices: {px.shape}, {px.index.min().date()} - {px.index.max().date()}")
     print(px.notna().sum().to_string())
 
@@ -108,6 +109,14 @@ def load_vintages(raw_dir=RAW_DIR) -> dict[str, pd.DataFrame]:
         latest = pd.read_csv(latest_path, parse_dates=["date"]) if latest_path.exists() else None
         out[sid] = (v.dropna(subset=["value"]), latest)
     return out
+
+
+def download_peers(out_dir=RAW_DIR) -> None:
+    download_prices(out_dir, start="2004-01-01", tickers=list(PEERS), filename="peers.csv", min_rows=500)
+
+
+def load_peers(raw_dir=RAW_DIR) -> pd.DataFrame:
+    return pd.read_csv(raw_dir / "peers.csv", parse_dates=["date"]).set_index("date").sort_index()
 
 
 def load_prices(raw_dir=RAW_DIR) -> pd.DataFrame:

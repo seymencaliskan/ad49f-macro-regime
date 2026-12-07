@@ -12,6 +12,9 @@ MARKET_SERIES = {"T10Y3M": "curve", "VIXCLS": "vix", "BAA10Y": "credit"}
 MACRO_SERIES = {"CPIAUCSL": "cpi_yoy", "UNRATE": "unrate_3m", "INDPRO": "indpro_yoy"}
 CASH_SERIES = "DTB3"  # 3-month T-bill, secondary market, % annualised
 ASSETS = ["SPY", "IEF", "GLD"]
+# professional peer funds (pre-registered, addendum 2): used for comparison only, never traded
+PEERS = {"MALOX": "BlackRock Global Allocation", "PAAIX": "PIMCO All Asset",
+         "ABRZX": "Invesco Balanced-Risk Allocation", "VBIAX": "Vanguard Balanced Index (60/40)"}
 
 ALL_FEATURES = ["curve", "vix", "credit", "cpi_yoy", "unrate_3m", "indpro_yoy"]
 
