@@ -65,13 +65,26 @@ def download_fred(out_dir=RAW_DIR) -> None:
         cur.to_csv(out_dir / f"{sid}_latest.csv", index=False)
 
 
-def download_prices(out_dir=RAW_DIR, start="2002-01-01", end=None) -> None:
+def download_prices(out_dir=RAW_DIR, start="2002-01-01", end=None, retries=5) -> None:
+    """One ticker at a time with retries: a combined request can silently return an empty column."""
     import yfinance as yf
     out_dir.mkdir(parents=True, exist_ok=True)
-    px = yf.download(ASSETS, start=start, end=end, auto_adjust=True, progress=False)["Close"]
+    cols = {}
+    for t in ASSETS:
+        for attempt in range(retries):
+            df = yf.download(t, start=start, end=end, auto_adjust=True, progress=False,
+                             multi_level_index=False)
+            if df is not None and len(df) and df["Close"].notna().sum() > 1000:
+                cols[t] = df["Close"]
+                break
+            time.sleep(5 * (attempt + 1))
+        else:
+            raise RuntimeError(f"Yahoo download failed for {t}")
+    px = pd.DataFrame(cols)
     px.index.name = "date"
     px.to_csv(out_dir / "prices.csv")
     print(f"prices: {px.shape}, {px.index.min().date()} - {px.index.max().date()}")
+    print(px.notna().sum().to_string())
 
 
 # ---------------------------------------------------------------- loaders (offline)
