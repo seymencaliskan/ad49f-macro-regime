@@ -14,11 +14,14 @@ def _sharpe_m(x: np.ndarray) -> float:
     return x.mean() / x.std(ddof=1)
 
 
-def bootstrap_sharpe_diff(ex_a: pd.Series, ex_b: pd.Series, n: int = 5000, block: int = 6,
-                          seed: int = 42) -> dict:
-    """Paired circular block bootstrap of the annualised Sharpe difference a - b.
-    ex_a, ex_b: monthly EXCESS returns over the same months."""
-    j = pd.concat([ex_a, ex_b], axis=1, join="inner").dropna().values
+def cvar(x: np.ndarray, level: float = 0.05) -> float:
+    """Average of the worst `level` share of returns (at least one observation)."""
+    k = max(1, int(np.floor(level * len(x))))
+    return float(np.sort(x)[:k].mean())
+
+
+def _paired_block_bootstrap(a: pd.Series, b: pd.Series, stat, n: int, block: int, seed: int) -> dict:
+    j = pd.concat([a, b], axis=1, join="inner").dropna().values
     T = len(j)
     rng = np.random.default_rng(seed)
     nb = int(np.ceil(T / block))
@@ -27,10 +30,23 @@ def bootstrap_sharpe_diff(ex_a: pd.Series, ex_b: pd.Series, n: int = 5000, block
         starts = rng.integers(0, T, nb)
         idx = (starts[:, None] + np.arange(block)[None, :]).ravel()[:T] % T
         s = j[idx]
-        diffs[i] = (_sharpe_m(s[:, 0]) - _sharpe_m(s[:, 1])) * np.sqrt(12)
-    point = (_sharpe_m(j[:, 0]) - _sharpe_m(j[:, 1])) * np.sqrt(12)
+        diffs[i] = stat(s[:, 0]) - stat(s[:, 1])
+    point = stat(j[:, 0]) - stat(j[:, 1])
     return {"diff": point, "ci_low": np.percentile(diffs, 2.5), "ci_high": np.percentile(diffs, 97.5),
             "p_one_sided": float((diffs <= 0).mean()), "months": T}
+
+
+def bootstrap_sharpe_diff(ex_a: pd.Series, ex_b: pd.Series, n: int = 5000, block: int = 6,
+                          seed: int = 42) -> dict:
+    """Paired circular block bootstrap of the annualised Sharpe difference a - b.
+    ex_a, ex_b: monthly EXCESS returns over the same months."""
+    return _paired_block_bootstrap(ex_a, ex_b, lambda x: _sharpe_m(x) * np.sqrt(12), n, block, seed)
+
+
+def bootstrap_cvar_diff(r_a: pd.Series, r_b: pd.Series, level: float = 0.05, n: int = 5000,
+                        block: int = 6, seed: int = 42) -> dict:
+    """CVaR(a) - CVaR(b) on monthly total returns; positive = a loses less in its worst months."""
+    return _paired_block_bootstrap(r_a, r_b, lambda x: cvar(x, level), n, block, seed)
 
 
 def expected_max_sharpe(n_trials: int, var_trials: float) -> float:

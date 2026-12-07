@@ -44,3 +44,18 @@ def test_yearly_returns_compound():
     idx = pd.date_range("2020-01-31", periods=24, freq="ME")
     m = pd.DataFrame({"x": 0.01}, index=idx)
     assert E.yearly_returns(m)["x"].tolist() == pytest.approx([1.01 ** 12 - 1] * 2)
+
+
+def test_cvar_hand_example():
+    x = np.array([0.02, -0.10, 0.01, -0.04] + [0.01] * 16)   # 20 months, worst 5% = 1 month
+    assert E.cvar(x, 0.05) == pytest.approx(-0.10)
+    assert E.cvar(x, 0.10) == pytest.approx(-0.07)             # worst 2 months
+
+
+def test_cvar_bootstrap_sign():
+    idx = pd.date_range("2000-01-31", periods=240, freq="ME")
+    rng = np.random.default_rng(5)
+    b = pd.Series(rng.normal(0.005, 0.04, 240), index=idx)
+    a = b.clip(lower=-0.03)                                    # same series with losses capped
+    r = E.bootstrap_cvar_diff(a, b, n=500)
+    assert r["diff"] > 0 and r["p_one_sided"] < 0.05

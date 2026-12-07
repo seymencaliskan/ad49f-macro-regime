@@ -8,7 +8,7 @@ from common import args
 
 from macroregime.config import PEERS, RAW_DIR, Config
 from macroregime.data import load_peers
-from macroregime.evaluation import (bootstrap_sharpe_diff, deflated_sharpe, regime_profile,
+from macroregime.evaluation import (bootstrap_cvar_diff, bootstrap_sharpe_diff, cvar, deflated_sharpe, regime_profile,
                                     rolling_style, trials_from_log, yearly_returns)
 from macroregime.metrics import summary
 from macroregime.pipeline import load_all
@@ -37,6 +37,15 @@ def run(period: str, raw=RAW_DIR, out_root=Path("results")):
             if s != b:
                 rows.append({"strategy": s, "vs": b, **bootstrap_sharpe_diff(ex[s], ex[b])})
     pd.DataFrame(rows).to_csv(dst / "significance.csv", index=False)
+
+    # 1b. crisis-loss claim: CVaR 5% (addendum 3)
+    rows = []
+    for s in strats + ["bench_spy"]:
+        for b in ["bench_6040", "a_static"]:
+            if s != b:
+                rows.append({"strategy": s, "vs": b, "cvar_strategy": cvar(mr[s].dropna().values),
+                             "cvar_vs": cvar(mr[b].dropna().values), **bootstrap_cvar_diff(mr[s], mr[b])})
+    pd.DataFrame(rows).to_csv(dst / "cvar_test.csv", index=False)
 
     # 2. deflated Sharpe
     log = pd.read_csv(out_root / "experiments_log.csv")

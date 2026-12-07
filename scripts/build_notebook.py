@@ -199,6 +199,12 @@ display(sig_t.assign(strategy=sig_t.strategy.map(lambda k: NAME.get(k, k)), vs=s
 pd.read_csv(EV / "deflated_sharpe.csv", index_col=0).rename(index=NAME)[["sharpe_ann", "sr0_ann", "DSR"]].style.format("{:.2f}")""")
 md("""**Nasıl okunmalı?** 12 yıllık veriyle hiçbir versiyonun Sharpe farkı istatistiksel olarak anlamlı değil, p değerleri 0.10–0.40 arasında. Yani "daha yüksek Sharpe" iddiası zayıf. Stratejinin asıl güçlü yanı **drawdown'ı azaltması**. Raporda bu ayrımı dürüstçe yapmak gerekiyor.""")
 
+md("""### Asıl iddianın testi: krizde daha az kayıp (CVaR %5)
+**CVaR %5**, en kötü %5'lik aylardaki ortalama getiri, yani "kötü günlerde ortalama ne kaybettik?" sorusunun cevabı. `diff` pozitifse strateji kötü aylarda daha az kaybediyor demektir. Test ve tüm ayarları OOS'tan önce pre-registration'a (addendum 3) yazıldı.""")
+code("""cv = pd.read_csv(EV / "cvar_test.csv")
+cv.assign(strategy=cv.strategy.map(lambda k: NAME.get(k, k)), vs=cv.vs.map(lambda k: NAME.get(k, k))).style.format(
+    {"cvar_strategy": "{:.1%}", "cvar_vs": "{:.1%}", "diff": "{:+.1%}", "ci_low": "{:+.1%}", "ci_high": "{:+.1%}", "p_one_sided": "{:.3f}"}).hide(axis="index")""")
+
 md("""## 10. Yıl yıl getiriler""")
 code("""yr = pd.read_csv(EV / "yearly_returns.csv", index_col=0).rename(columns=NAME)
 yr.style.format("{:.1%}").background_gradient(cmap="RdBu", vmin=-0.3, vmax=0.3, axis=None)""")
