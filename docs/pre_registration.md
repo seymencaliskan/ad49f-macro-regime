@@ -1,7 +1,6 @@
 # Pre-registration: final changes before the out-of-sample test
 
-**Written:** 7 December 2026, before any of the changes below were coded or run.
-**Authors:** Seymen Çalışkan, Emre Çakır (with Claude Code)
+
 **Status of the out-of-sample period (2017-2025):** never run. No result from 2017 onward has been seen by anyone.
 
 The goal of this page is to fix, *in advance*, what we will still change, how we will judge it, and what is
