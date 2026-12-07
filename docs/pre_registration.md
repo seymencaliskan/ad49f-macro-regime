@@ -80,3 +80,20 @@ We also report SPY buy-and-hold, CAGR, volatility, Sortino, Calmar, turnover, re
 sensitivity and every robustness variant out of sample. Results are reported in full whether they
 support the strategy or not. If a coding error is found after the run, we fix it, re-run, and report
 both the error and the change.
+
+## Addendum (7 December 2026, after the changes above were evaluated, before any out-of-sample run): version e
+
+**Motivation.** Macro data is monthly and published with a delay, so the regime model can recognise a
+sudden global crisis late (the risk named in the proposal). A market-based signal can react faster. Large
+crises with fast equity declines happened repeatedly before 2017 (1987, 1998, 2000-02, 2008, 2011), so a
+generic crisis filter is a reasonable design choice for someone building this strategy at the end of 2016.
+
+**Rule (taken unchanged from the literature, no parameter is tuned).** Faber (2007), *A Quantitative
+Approach to Tactical Asset Allocation*: at each month-end, if SPY's total-return price is below its own
+10-month simple moving average of month-end prices, the SPY target weight is moved to T-bills for the
+next month; otherwise the regime weights are used unchanged. IEF and GLD are not filtered. The filter is
+inactive until 10 month-end prices exist.
+
+**Version e = version d + this trend filter.** It is an additional version: a-d and the success criteria in
+section 5 are unchanged. Version e is evaluated on 2005-2016, then reported out of sample like every other
+version, whatever its result. 10 months is fixed and is not varied.
