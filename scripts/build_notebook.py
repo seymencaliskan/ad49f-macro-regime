@@ -1,0 +1,168 @@
+import nbformat as nbf
+nb = nbf.v4.new_notebook()
+C = []
+md = lambda s: C.append(nbf.v4.new_markdown_cell(s))
+code = lambda s: C.append(nbf.v4.new_code_cell(s))
+
+md("""# Macro Regime Asset Allocation: Analiz Notebook'u
+**AD49F, Seymen Çalışkan ve Emre Çakır**
+
+Bu notebook model kodunu **çalıştırmaz**. Sadece `scripts/` altındaki komutların ürettiği sonuçları (`results/`) okur ve grafiğe döker. Model `macroregime/` klasöründe durur. Bu ayrım bilinçli: sonuçların tek kaynağı scriptlerdir, notebook ise onları görselleştirir.
+
+> **Şu an sadece geliştirme (dev) dönemi gösteriliyor: 2005–2016.** 2017–2025 out-of-sample (OOS) testi henüz çalıştırılmadı. Çalıştırılınca en alttaki bölüm otomatik olarak dolacak.
+
+**Kısa sözlük**
+- **Rejim:** Ekonominin "hava durumu". 0 = sakin, en yüksek numara = stres.
+- **CAGR:** Yıllık bileşik getiri.
+- **Vol (volatilite):** Getirilerin yıllık dalgalanması, yani risk.
+- **Sharpe:** Nakitten fazla kazanılan getirinin volatiliteye oranı, yani "risk başına kazanç".
+- **Sortino:** Sharpe'ın sadece aşağı yönlü dalgalanmayı sayan versiyonu.
+- **Max DD (maksimum drawdown):** Zirveden dibe en büyük düşüş.
+- **Calmar:** CAGR / |Max DD|.
+- **Turnover:** Bir yılda portföyün ne kadarının alınıp satıldığı. 1.0, portföyün tamamının bir kez el değiştirmesi demek.
+""")
+code("""import json
+from pathlib import Path
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+
+ROOT = Path.cwd()
+if not (ROOT / "results").exists():
+    ROOT = ROOT.parent
+DEV, OOS = ROOT / "results" / "dev", ROOT / "results" / "oos"
+
+# Renkler: sabit sırada kategorik palet (renk körlüğü testi yapıldı); metin her zaman nötr gri
+COL = {"b_kmeans": "#257de0", "c_hmm": "#f47230", "a_static": "#00b894",
+       "bench_6040": "#f2a600", "bench_spy": "#ee7fac"}
+NAME = {"b_kmeans": "K-Means rejim", "c_hmm": "HMM rejim", "a_static": "Eşit dağılım (1/3)",
+        "bench_6040": "60/40 SPY/IEF", "bench_spy": "SPY al-tut"}
+ASSET_COL = {"SPY": "#257de0", "IEF": "#f47230", "GLD": "#00b894", "CASH": "#f2a600"}
+REGIME_COL = ["#84b9f3", "#257de0", "#0f4a96", "#0e3d7e"]   # tek renk tonu: açık = sakin, koyu = stres
+TEXT, MUTED = "#191919", "#666666"
+
+plt.rcParams.update({
+    "figure.figsize": (11, 4.5), "figure.dpi": 110, "axes.spines.top": False,
+    "axes.spines.right": False, "axes.edgecolor": "#bbbbbb", "axes.labelcolor": TEXT,
+    "xtick.color": MUTED, "ytick.color": MUTED, "axes.grid": True, "grid.color": "#eeeeee",
+    "grid.linewidth": 0.8, "lines.linewidth": 2, "font.size": 10, "legend.frameon": False,
+})
+
+def end_labels(ax, series: dict, fmt="{:.2f}"):
+    \"\"\"Direct labels at the right end of each line (text in neutral ink, small colored marker).\"\"\"
+    ys = sorted(((s.dropna().iloc[-1], k) for k, s in series.items()), reverse=True)
+    lo, hi = ax.get_ylim()
+    log = ax.get_yscale() == "log"
+    gap = (np.log(hi) - np.log(lo)) * 0.05 if log else (hi - lo) * 0.05
+    last = None
+    for y, k in ys:
+        if log:
+            yy = y if last is None or np.log(last) - np.log(y) > gap else np.exp(np.log(last) - gap)
+        else:
+            yy = y if last is None or last - y > gap else last - gap
+        x = series[k].dropna().index[-1]
+        ax.annotate(f"{NAME.get(k, k)}  " + fmt.format(y), (x, yy), xytext=(8, 0),
+                    textcoords="offset points", va="center", fontsize=9, color=TEXT)
+        last = yy
+""")
+
+md("""## 1. Özet tablo: 2005–2016, maliyetler dahil (7 bps)
+Tüm versiyonlar ve benchmark'lar aynı maliyetle (alım satım başına %0.05 komisyon + %0.02 slippage), aynı tarihlerde ve sinyalden bir gün sonra işlem yapacak şekilde hesaplandı.""")
+code("""summary = pd.read_csv(DEV / "summary.csv", index_col=0).rename(index=NAME)
+fmt = {"CAGR": "{:.1%}", "Vol": "{:.1%}", "Sharpe": "{:.2f}", "Sortino": "{:.2f}",
+       "MaxDD": "{:.1%}", "Calmar": "{:.2f}", "Months": "{:.0f}", "Turnover/yr": "{:.2f}"}
+summary.style.format(fmt)""")
+
+md("""## 2. Servet eğrisi: 1 dolar ne oldu?
+Logaritmik eksen kullanıyoruz, böylece aynı yüzdelik değişim grafiğin her yerinde aynı yükseklikte görünüyor.""")
+code("""mr = pd.read_csv(DEV / "monthly_returns.csv", index_col=0, parse_dates=True).loc[:"2016-12-31"]
+wealth = {k: (1 + mr[k].dropna()).cumprod() for k in COL}
+fig, ax = plt.subplots(figsize=(11, 5))
+for k, s in wealth.items():
+    ax.plot(s.index, s.values, color=COL[k], lw=2.4 if k == "b_kmeans" else 1.8, label=NAME[k])
+ax.set_yscale("log"); ax.set_ylabel("1 $'ın değeri (log)")
+from matplotlib.ticker import FixedLocator, FuncFormatter, NullLocator
+ax.yaxis.set_major_locator(FixedLocator([0.75, 1, 1.25, 1.5, 2, 2.5]))
+ax.yaxis.set_minor_locator(NullLocator())
+ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.2f} $"))
+ax.set_title("Servet eğrisi, 2005–2016 (dev)", loc="left", color=TEXT)
+ax.legend(loc="upper left", ncol=3)
+ax.set_xlim(right=s.index[-1] + pd.Timedelta(days=900))
+end_labels(ax, wealth, "{:.2f} $")
+plt.show()""")
+
+md("""## 3. Drawdown: zirveden ne kadar aşağıdayız?
+Rejim stratejisinin asıl iddiası bu grafikte: kriz dönemlerinde (2008) daha az kayıp.""")
+code("""def dd(r):
+    w = (1 + r.dropna()).cumprod(); peak = np.maximum.accumulate(np.r_[1.0, w.values])[1:]
+    return pd.Series(w.values / peak - 1, index=w.index)
+fig, ax = plt.subplots()
+for k in ["bench_6040", "a_static", "b_kmeans"]:
+    d = dd(mr[k]); ax.plot(d.index, d.values * 100, color=COL[k], label=NAME[k])
+ax.axhline(0, color="#999999", lw=1)
+ax.set_ylabel("Zirveden düşüş (%)"); ax.set_title("Drawdown, 2005–2016", loc="left", color=TEXT)
+ax.legend(loc="lower right"); plt.show()""")
+
+md("""## 4. Model hangi ayı hangi rejime koydu? (K-Means)
+Üst panelde VIX (korku endeksi), alt panelde modelin o ay verdiği rejim kararı var. Her karar sadece o tarihe kadar bilinen veriyle verildi. Rejimler her ay VIX ortalamasına göre yeniden sıralanıyor: 0 = en sakin.""")
+code("""panel = pd.read_csv(DEV / "feature_panel.csv", index_col=0, parse_dates=True)
+sig = pd.read_csv(DEV / "signals_b_kmeans.csv", index_col=0, parse_dates=True).loc[:"2016-12-31"]
+fig, (a1, a2) = plt.subplots(2, 1, figsize=(11, 5.5), sharex=True, gridspec_kw={"height_ratios": [2, 1]})
+v = panel.loc["2004-12-31":"2016-12-31", "vix"]
+a1.plot(v.index, v.values, color=MUTED, lw=1.6); a1.set_ylabel("VIX")
+a1.set_title("VIX ve K-Means rejim kararları", loc="left", color=TEXT)
+k = int(sig["regime"].max()) + 1
+for r in range(k):
+    m = sig["regime"] == r
+    a2.bar(sig.index[m], 1, width=28, color=REGIME_COL[r], label=f"Rejim {r}" + (" (sakin)" if r == 0 else " (stres)" if r == k - 1 else ""))
+a2.set_yticks([]); a2.grid(False); a2.legend(ncol=k, loc="upper left", bbox_to_anchor=(0, -0.25))
+plt.tight_layout(); plt.show()
+sig["regime"].value_counts().sort_index().rename("ay sayısı").to_frame()""")
+
+md("""## 5. Portföy ağırlıkları zaman içinde (K-Means)
+Rejim değiştikçe para SPY, IEF, GLD ve nakit arasında nasıl kaydırılıyor? Hiçbir varlık %60'ı geçemiyor. İlk yıllarda model az örnek gördüğü için eşit dağılıma yakın duruyor (shrinkage).""")
+code("""w = sig[["SPY", "IEF", "GLD", "CASH"]].clip(lower=0) * 100
+fig, ax = plt.subplots()
+ax.stackplot(w.index, *[w[c] for c in w.columns], colors=[ASSET_COL[c] for c in w.columns],
+             labels=["SPY (hisse)", "IEF (tahvil)", "GLD (altın)", "Nakit"], edgecolor="white", linewidth=0.5, step="post")
+ax.set_ylim(0, 100); ax.set_ylabel("Ağırlık (%)")
+ax.set_title("K-Means stratejisinin hedef ağırlıkları", loc="left", color=TEXT)
+ax.legend(ncol=4, loc="upper left", bbox_to_anchor=(0, -0.08)); plt.show()""")
+
+md("""## 6. Robustness: sonuç tek bir ayara mı bağlı?
+Aynı model k=3 ve k=4 ile, ayrıca 6 göstergeden biri tek tek çıkarılarak çalıştırıldı. Hepsi 2005–2016 dönemi. Kesik çizgi, eşit dağılımın Sharpe değeri. Çizginin sağında kalan varyantlar static karışımı geçiyor. Denenen **her** varyant burada ve `results/experiments_log.csv` dosyasında raporlanıyor.""")
+code("""rob = pd.read_csv(DEV / "robustness.csv", index_col=0)
+static_sharpe = pd.read_csv(DEV / "summary.csv", index_col=0).loc["a_static", "Sharpe"]
+rob = rob.sort_values("Sharpe")
+fig, ax = plt.subplots(figsize=(10, 6.5))
+colors = [COL["b_kmeans"] if i.startswith("kmeans") else COL["c_hmm"] for i in rob.index]
+ax.barh(rob.index, rob["Sharpe"], color=colors, height=0.7, edgecolor="white", linewidth=2)
+ax.axvline(static_sharpe, color=MUTED, ls="--", lw=1.5)
+ax.annotate(f"Eşit dağılım {static_sharpe:.2f}", (static_sharpe, len(rob) - 0.5), xytext=(4, 0),
+            textcoords="offset points", fontsize=9, color=TEXT)
+for y, val in enumerate(rob["Sharpe"]):
+    ax.annotate(f"{val:.2f}", (val, y), xytext=(3, 0), textcoords="offset points", va="center", fontsize=8, color=TEXT)
+ax.set_xlabel("Sharpe (2005–2016)"); ax.grid(axis="y", visible=False)
+ax.set_title("Robustness: mavi = K-Means, turuncu = HMM", loc="left", color=TEXT)
+plt.tight_layout(); plt.show()
+rob[["CAGR", "Sharpe", "MaxDD", "Turnover/yr"]].sort_values("Sharpe", ascending=False).style.format(
+    {"CAGR": "{:.1%}", "Sharpe": "{:.2f}", "MaxDD": "{:.1%}", "Turnover/yr": "{:.2f}"})""")
+
+md("""## 7. Emergency check (versiyon d) kalibrasyonu
+Haftalık VIX ve kredi spread'i kontrolünün eşikleri sadece 2005–2016 verisiyle seçildi. Seçim ölçütü, önceden belirlenen en yüksek Calmar değeri. Sonuç dürüstçe şu: eşik ne olursa olsun etkisi yok denecek kadar küçük. Sebebi, tetiklenince geçilen "stres rejimi ağırlıklarının" eşit dağılımdan pek farklı olmaması.""")
+code("""eg = pd.read_csv(DEV / "emergency_grid.csv")
+print("Seçilen:", json.loads((DEV / "emergency_choice.json").read_text()))
+eg[["vix", "credit_jump", "Sharpe", "MaxDD", "Calmar"]].style.format({"Sharpe": "{:.3f}", "MaxDD": "{:.2%}", "Calmar": "{:.3f}"})""")
+
+md("""## 8. Out-of-sample (2017–2025)
+Bu bölüm, `python scripts/run_oos.py --confirm` **bir kez** çalıştırıldıktan sonra dolacak.""")
+code("""if (OOS / "summary_oos.csv").exists():
+    print((OOS / "LOCK").read_text())
+    display(pd.read_csv(OOS / "summary_oos.csv", index_col=0).rename(index=NAME).style.format(fmt))
+else:
+    print("OOS testi henüz çalıştırılmadı.")""")
+
+nb["cells"] = C
+nb["metadata"]["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
+nbf.write(nb, str(__import__("pathlib").Path(__file__).resolve().parents[1] / "analysis.ipynb"))

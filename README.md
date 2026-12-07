@@ -18,6 +18,12 @@ python scripts/calibrate_emergency_dev.py   # version d thresholds, 2005-2016 on
 python scripts/run_oos.py --confirm         # ONE-TIME 2017-2025 test (locks itself)
 ```
 
+## Looking at the results
+
+`analysis.ipynb` reads `results/` and draws the charts (wealth, drawdown, regimes, weights, robustness).
+It runs no model code; open it on GitHub or in VS Code/Jupyter. Rebuild after new results with
+`jupyter nbconvert --to notebook --execute --inplace analysis.ipynb`.
+
 ## Honesty rules built into the code
 
 | Risk | What the code does | Checked by |
