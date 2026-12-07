@@ -18,9 +18,12 @@ def daily_returns(prices: pd.DataFrame, tbill: pd.Series) -> pd.DataFrame:
     known at the previous close (actual/360 money-market convention)."""
     px = prices[RISKY].dropna()
     r = px.pct_change().iloc[1:]
-    rate = tbill.reindex(px.index, method="ffill").shift(1).iloc[1:] / 100
+    # FRED marks holidays as missing values: drop them first, then carry the last known rate
+    rate = tbill.dropna().reindex(px.index, method="ffill").shift(1).iloc[1:] / 100
     days = px.index.to_series().diff().dt.days.iloc[1:]
     r["CASH"] = rate * days / 360
+    if r.isna().any().any():
+        raise ValueError(f"missing daily returns:\n{r[r.isna().any(axis=1)].head()}")
     return r
 
 
@@ -89,6 +92,8 @@ def simulate(signals: pd.DataFrame, daily: pd.DataFrame, cost: float, lag: int =
              emergency_dates: list | None = None, rebalance: bool = True) -> dict:
     """Daily simulation. Weights drift with prices between trades. Cost = cost * sum |dw| over
     risky assets (cash leg is free). rebalance=False means trade only once (buy-and-hold)."""
+    if daily[RISKY + ["CASH"]].isna().any().any():
+        raise ValueError("daily returns contain NaN; pandas would silently drop them from the NAV")
     days = daily.index
     targets = {}
     for d, row in signals.iterrows():

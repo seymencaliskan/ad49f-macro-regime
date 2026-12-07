@@ -71,3 +71,22 @@ def test_regime_weights_ignore_unrealised_returns():
     labels = pd.Series(0, index=idx)
     _, n = regime_weights(ex, labels, 0, idx[4], {"SPY": 1/3, "IEF": 1/3, "GLD": 1/3}, 0.6, 0)
     assert n <= 4
+
+
+def test_tbill_holidays_do_not_create_missing_cash_returns():
+    from macroregime.backtest import daily_returns
+    idx = pd.bdate_range("2020-01-01", periods=10)
+    px = pd.DataFrame(100.0, index=idx, columns=RISKY)
+    tb = pd.Series(2.0, index=idx)
+    tb.iloc[4] = np.nan                      # FRED holiday row ('.')
+    r = daily_returns(px, tb)
+    assert not r.isna().any().any()
+    assert r["CASH"].iloc[4] == pytest.approx(0.02 / 360 * 1)
+
+
+def test_simulate_refuses_nan_returns():
+    d = _daily()
+    d.iloc[5, 0] = np.nan
+    sig = fixed_signals({"SPY": 1.0}, "2020-01-31", "2020-01-31")
+    with pytest.raises(ValueError):
+        simulate(sig, d, cost=0.0, lag=1)
