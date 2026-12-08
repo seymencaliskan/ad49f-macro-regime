@@ -60,3 +60,22 @@ These checks were done **after** seeing the OOS results. They help explain the n
 ## 7. Conclusion
 
 The simple K-Means regime model (b) met both pre-registered criteria. Its clearest, statistically significant benefit is **smaller tail losses than 60/40**. Its higher Sharpe is encouraging but not statistically significant, and it relies heavily on the 2024-25 gold rally. The HMM and the crisis add-ons (d, e) did not add value out of sample.
+
+## 8. Scorecard
+
+| Area | Verdict | Evidence (OOS 2017-2025) |
+|---|---|---|
+| Risk-adjusted return vs 60/40 | Success | Sharpe 1.14 vs 0.73 |
+| Drawdown control | Success | MaxDD -15.4% vs -20.4% (60/40), -23.9% (SPY) |
+| Tail risk (bad months) | Success, significant | CVaR 5% better by 1.8 pp, p = 0.003 |
+| 2022 stock-bond crash | Success | -9.5% vs -16.6% (60/40) |
+| Costs and implementability | Success | Sharpe 1.15 at 0 bps, 1.12 at 25 bps; ~1 trade round per year |
+| Beating peer funds | Success (with caveats) | Sharpe of every fund 0.20-0.69 |
+| Statistical significance of Sharpe | Not achieved | p = 0.06 vs 60/40, 0.085 vs static |
+| Clear edge over a simple 1/3 portfolio | Weak | Sharpe 1.14 vs 1.00; equal CAGR 2017-2023 |
+| Total return vs stocks | Failure | 12.7%/yr vs 15.0% for SPY |
+| Diversification | Weakness | Average 47% gold, at the 60% cap in 2023-25 |
+| Timing of the edge | Weakness | Ahead of 60/40 only after 2024 (gold rally) |
+| HMM model (c) | Failure | Below static (0.91 vs 1.00), MaxDD -22.6%, 3.4 trades/yr |
+| Emergency check (d) | No effect | d ≈ b |
+| Trend filter (e) | Mixed | Slightly lower drawdown, lower return |
