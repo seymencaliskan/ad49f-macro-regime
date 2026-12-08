@@ -10,12 +10,16 @@ indicators and hold a regime-specific mix of SPY / IEF / GLD / T-bills. See `doc
 ```bash
 pip install -r requirements.txt
 cp .env.example .env               # add your FRED API key
-python scripts/download_data.py    # -> data/raw/ (committed, so later runs are offline)
+python scripts/download_data.py    # -> data/raw/ (committed, so later runs are offline); or the download-data GitHub Action
 pytest -q                          # formula checks + no-look-ahead tests
 python scripts/run_dev.py          # versions a-c and benchmarks, 2005-2016 only
 python scripts/robustness_dev.py   # k=3/4, drop-one-indicator, 2005-2016 only
-python scripts/calibrate_emergency_dev.py   # version d thresholds, 2005-2016 only
-python scripts/run_oos.py --confirm         # ONE-TIME 2017-2025 test (locks itself)
+python scripts/calibrate_emergency_dev.py   # original version d thresholds, 2005-2016 only
+python scripts/prereg_dev.py       # pre-registered changes (docs/pre_registration.md), 2005-2016 only
+python scripts/run_dev.py          # re-run: now builds final versions a-e from results/dev/prereg_decisions.json
+python scripts/evaluate.py --period dev     # significance, deflated Sharpe, CVaR, regimes, peer funds
+python scripts/run_oos.py --confirm         # ONE-TIME 2017-2025 test (locks itself, then runs evaluate --period oos)
+python scripts/build_notebook.py && jupyter nbconvert --to notebook --execute --inplace analysis.ipynb
 ```
 
 ## Looking at the results
@@ -37,6 +41,19 @@ It runs no model code; open it on GitHub or in VS Code/Jupyter. Rebuild after ne
 | Wrong formulas | Sharpe x sqrt(12), Sortino, drawdown, CAGR vs. hand-computed Excel example | `tests/test_metrics.py`, `tests/hand_examples.xlsx` |
 | Data snooping | dev 2005-2016 only for all choices; OOS 2017-2025 run once (lock file); every variant appended to `results/experiments_log.csv` | `scripts/run_oos.py` |
 | Survivorship | broad ETFs only | - |
+
+## Versions
+
+| | Rule |
+|---|---|
+| a | static 1/3 SPY / IEF / GLD, monthly rebalance |
+| b | **primary:** K-Means (k=3) regimes, regime weights |
+| c | Gaussian HMM (k=3) regimes, filtered probabilities |
+| d | b + weekly emergency check (VIX > 40 or Baa-10y spread +0.3 pp in a week -> halve SPY) |
+| e | d + 10-month trend filter on SPY (Faber 2007) |
+
+Benchmarks: 60/40 SPY/IEF (monthly rebalance, same costs), SPY buy-and-hold, four real allocation funds.
+Design decisions and their timing: `docs/pre_registration.md`, outcomes: `docs/pre_registration_outcome.md`.
 
 ## Layout
 
