@@ -240,13 +240,64 @@ code("""if (EV / "peers_summary.csv").exists():
 else:
     print("Fon verisi henüz indirilmedi (Actions → download-data → peers).")""")
 
-md("""## 13. Out-of-sample (2017–2025)
-Bu bölüm, `python scripts/run_oos.py --confirm` **bir kez** çalıştırıldıktan sonra dolacak.""")
-code("""if (OOS / "summary_oos.csv").exists():
+md("""## 13. Out-of-sample (2017–2025): tek seferlik test
+Bu bölüm `python scripts/run_oos.py --confirm` **bir kez** çalıştırıldıktan sonra dolar. Tüm kurallar `pre-oos-freeze` etiketinde donduruldu. Kilit dosyası (LOCK) OOS'un hangi commit'ten ve ne zaman çalıştığını gösteriyor.""")
+code("""HAS_OOS = (OOS / "summary_oos.csv").exists()
+if HAS_OOS:
     print((OOS / "LOCK").read_text())
-    display(pd.read_csv(OOS / "summary_oos.csv", index_col=0).rename(index=NAME).style.format(fmt))
+    so = pd.read_csv(OOS / "summary_oos.csv", index_col=0)
+    display(so.rename(index=NAME).style.format(fmt))
 else:
     print("OOS testi henüz çalıştırılmadı.")""")
+md("""### Başarı ölçütü (proposal'da önceden yazıldı)
+1. Ana strateji (b), maliyetler sonrası **60/40'tan yüksek Sharpe ve daha küçük max drawdown** elde ediyor mu?
+2. Rejim versiyonları (b, c, d) Sharpe'ta eşit dağılımı (a) geçiyor mu?""")
+code("""if HAS_OOS:
+    so = pd.read_csv(OOS / "summary_oos.csv", index_col=0)
+    c1 = so.loc["b_kmeans", "Sharpe"] > so.loc["bench_6040", "Sharpe"] and so.loc["b_kmeans", "MaxDD"] > so.loc["bench_6040", "MaxDD"]
+    print("1) b: Sharpe {:.2f} vs 60/40 {:.2f}; MaxDD {:.1%} vs {:.1%} ->".format(
+        so.loc["b_kmeans", "Sharpe"], so.loc["bench_6040", "Sharpe"], so.loc["b_kmeans", "MaxDD"], so.loc["bench_6040", "MaxDD"]),
+        "KARŞILANDI" if c1 else "KARŞILANMADI")
+    for v in ["b_kmeans", "c_hmm", "d_emergency"]:
+        ok = so.loc[v, "Sharpe"] > so.loc["a_static", "Sharpe"]
+        print(f"2) {NAME[v]}: Sharpe {so.loc[v, 'Sharpe']:.2f} vs eşit dağılım {so.loc['a_static', 'Sharpe']:.2f} ->", "KARŞILANDI" if ok else "KARŞILANMADI")""")
+code("""if HAS_OOS:
+    mo = pd.read_csv(OOS / "monthly_returns.csv", index_col=0, parse_dates=True).loc["2017-01-01":]
+    keys = [k for k in ["b_kmeans", "c_hmm", "d_emergency", "e_trend", "a_static", "bench_6040", "bench_spy"] if k in mo]
+    w_oos = {k: (1 + mo[k].dropna()).cumprod() for k in keys}
+    fig, ax = plt.subplots(figsize=(11, 5))
+    for k in keys:
+        ax.plot(w_oos[k].index, w_oos[k].values, color=COL[k], lw=2.4 if k == "b_kmeans" else 1.6, label=NAME[k])
+    ax.set_ylabel("1 $'ın değeri"); ax.set_title("Servet eğrisi, 2017–2025 (OOS)", loc="left", color=TEXT)
+    ax.legend(loc="upper left", ncol=3); ax.set_xlim(right=mo.index[-1] + pd.Timedelta(days=700))
+    end_labels(ax, w_oos, "{:.2f} $"); plt.show()
+    fig, ax = plt.subplots()
+    for k in ["bench_6040", "a_static", "b_kmeans", "d_emergency", "e_trend"]:
+        d_ = dd(mo[k]); ax.plot(d_.index, d_.values * 100, color=COL[k], label=NAME[k])
+    ax.axhline(0, color="#999999", lw=1); ax.set_ylabel("Zirveden düşüş (%)")
+    ax.set_title("Drawdown, 2017–2025 (OOS)", loc="left", color=TEXT); ax.legend(loc="lower left", ncol=2); plt.show()""")
+md("""### Maliyet duyarlılığı, istatistik testleri, yıllık getiriler ve fonlar (OOS)""")
+code("""if HAS_OOS:
+    cs = pd.read_csv(OOS / "cost_sensitivity_oos.csv")
+    display(cs.pivot(index="strategy", columns="cost_bps", values="Sharpe").rename(index=NAME).style.format("{:.2f}").set_caption("Sharpe, maliyet (bps) değiştikçe"))
+    EO = OOS / "evaluation"
+    for f, cap in [("significance.csv", "Sharpe farkı bootstrap testi"), ("cvar_test.csv", "CVaR %5 testi (kriz kaybı)")]:
+        t = pd.read_csv(EO / f)
+        display(t.assign(strategy=t.strategy.map(lambda k: NAME.get(k, k)), vs=t.vs.map(lambda k: NAME.get(k, k)))
+                .style.format(precision=3).hide(axis="index").set_caption(cap))
+    display(pd.read_csv(EO / "deflated_sharpe.csv", index_col=0).rename(index=NAME)[["sharpe_ann", "sr0_ann", "DSR"]].style.format("{:.2f}").set_caption("Deflated Sharpe"))
+    display(pd.read_csv(EO / "yearly_returns.csv", index_col=0).loc[2017:].rename(columns=NAME).style.format("{:.1%}")
+            .background_gradient(cmap="RdBu", vmin=-0.3, vmax=0.3, axis=None).set_caption("Yıllık getiriler"))
+    display(pd.read_csv(EO / "regime_profile.csv", index_col=0).style.format("{:.2f}").set_caption("Rejim profili (OOS)"))
+    if (EO / "peers_summary.csv").exists():
+        ps = pd.read_csv(EO / "peers_summary.csv", index_col=0).rename(index=NAME)
+        display(ps[["name", "CAGR", "Vol", "Sharpe", "MaxDD", "Calmar"]].style.format(
+            {"CAGR": "{:.1%}", "Vol": "{:.1%}", "Sharpe": "{:.2f}", "MaxDD": "{:.1%}", "Calmar": "{:.2f}"}).set_caption("Gerçek fonlarla kıyas (OOS)"))""")
+md("""### Rejime göre getiriler ve robustness (OOS)""")
+code("""if HAS_OOS:
+    display(pd.read_csv(OOS / "returns_by_regime_oos.csv").style.format(precision=4).hide(axis="index").set_caption("Rejim t ayında, getiri t+1 ayında (aylık ortalama)"))
+    rb = pd.read_csv(OOS / "robustness_oos.csv")
+    display(rb.pivot(index="variant", columns="period", values="Sharpe").sort_values("oos", ascending=False).style.format("{:.2f}").set_caption("Robustness: dev ve OOS Sharpe"))""")
 
 nb["cells"] = C
 nb["metadata"]["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
