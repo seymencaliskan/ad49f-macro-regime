@@ -9,7 +9,7 @@ md("""# Macro Regime Asset Allocation: Analiz Notebook'u
 
 Bu notebook model kodunu **çalıştırmaz**. Sadece `scripts/` altındaki komutların ürettiği sonuçları (`results/`) okur ve grafiğe döker. Model `macroregime/` klasöründe durur. Bu ayrım bilinçli: sonuçların tek kaynağı scriptlerdir, notebook ise onları görselleştirir.
 
-> **Şu an sadece geliştirme (dev) dönemi gösteriliyor: 2005–2016.** 2017–2025 out-of-sample (OOS) testi henüz çalıştırılmadı. Çalıştırılınca en alttaki bölüm otomatik olarak dolacak.
+> **Bölüm 1–12 geliştirme (dev) dönemini gösterir: 2005–2016.** 2017–2025 out-of-sample (OOS) testi 8 Aralık 2026'da bir kez çalıştırıldı; sonuçları en alttaki Bölüm 13'te.
 
 **Kısa sözlük**
 - **Rejim:** Ekonominin "hava durumu". 0 = sakin, en yüksek numara = stres.
@@ -241,7 +241,7 @@ else:
     print("Fon verisi henüz indirilmedi (Actions → download-data → peers).")""")
 
 md("""## 13. Out-of-sample (2017–2025): tek seferlik test
-Bu bölüm `python scripts/run_oos.py --confirm` **bir kez** çalıştırıldıktan sonra dolar. Tüm kurallar `pre-oos-freeze` etiketinde donduruldu. Kilit dosyası (LOCK) OOS'un hangi commit'ten ve ne zaman çalıştığını gösteriyor.""")
+Bu bölüm `python scripts/run_oos.py --confirm` **bir kez** çalıştırılarak elde edilen sonuçları gösterir. Tüm kurallar `pre-oos-freeze` dalında (commit `8898a76`) donduruldu. Kilit dosyası (LOCK) OOS'un hangi commit'ten ve ne zaman çalıştığını gösteriyor.""")
 code("""HAS_OOS = (OOS / "summary_oos.csv").exists()
 if HAS_OOS:
     print((OOS / "LOCK").read_text())
